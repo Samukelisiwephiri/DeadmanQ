@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.py[cod]
+dist/
+incidents.db
+.pytest_cache/
+*.log
+qnx-target/deadmanq_resmgr
+qnx-target/test_client
