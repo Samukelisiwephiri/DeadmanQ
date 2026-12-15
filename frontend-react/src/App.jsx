@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:4000";
-const WS_URL = "ws://localhost:4000";
+const API_URL = "";
 
 const FAULTS = [
   { action: "DEADMAN_TIMEOUT", label: "Simulate 50ms Freeze" },
@@ -28,20 +27,65 @@ export default function App() {
   const [commandError, setCommandError] = useState("");
 
   useEffect(() => {
-    fetch(`${API_URL}/api/state`)
-      .then((response) => response.json())
-      .then(setData)
-      .catch(() => {});
+    let active = true;
+    let socket;
+    let reconnectTimer;
+    let reconnectDelay = 1000;
 
-    const ws = new WebSocket(WS_URL);
-    ws.onopen = () => setWsLive(true);
-    ws.onclose = () => setWsLive(false);
-    ws.onmessage = (event) => {
-      const next = JSON.parse(event.data);
-      setData(next);
-      if (!next.frozen) setScrubIdx(null);
+    fetch(`${API_URL}/api/state`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`State request failed (${response.status})`);
+        return response.json();
+      })
+      .then((next) => {
+        if (!active) return;
+        setData(next);
+        setCommandError("");
+      })
+      .catch((error) => {
+        if (active) setCommandError(error.message);
+      });
+
+    const connect = () => {
+      if (!active) return;
+      const wsUrl = new URL("/api/ws", window.location.href);
+      wsUrl.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(wsUrl);
+      socket.onopen = () => {
+        if (!active) {
+          socket.close();
+          return;
+        }
+        setWsLive(true);
+        reconnectDelay = 1000;
+      };
+      socket.onclose = () => {
+        setWsLive(false);
+        if (active) {
+          reconnectTimer = window.setTimeout(connect, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        }
+      };
+      socket.onerror = () => socket.close();
+      socket.onmessage = (event) => {
+        try {
+          const next = JSON.parse(event.data);
+          setData(next);
+          setCommandError("");
+          if (!next.frozen) setScrubIdx(null);
+        } catch (error) {
+          setCommandError(`Invalid telemetry response: ${error.message}`);
+          socket.close();
+        }
+      };
     };
-    return () => ws.close();
+
+    connect();
+    return () => {
+      active = false;
+      window.clearTimeout(reconnectTimer);
+      socket?.close();
+    };
   }, []);
 
   async function sendCommand(action) {

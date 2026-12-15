@@ -24,6 +24,13 @@ let cachedSnapshot = {
   incidents: [],
 };
 
+async function requestPython(path, options) {
+  const baseUrl = `${PYTHON_API.replace(/\/+$/, "")}/`;
+  const response = await fetch(new URL(path.replace(/^\/+/, ""), baseUrl), options);
+  if (!response.ok) throw new Error(`Python API returned ${response.status}`);
+  return response.json();
+}
+
 function broadcast(data) {
   const payload = JSON.stringify(data);
   for (const client of wss.clients) {
@@ -33,24 +40,20 @@ function broadcast(data) {
 
 app.get("/api/state", async (_req, res) => {
   try {
-    const response = await fetch(`${PYTHON_API}/api/state`);
-    if (!response.ok) throw new Error(`Python API returned ${response.status}`);
-    cachedSnapshot = await response.json();
-  } catch {
-    // Keep serving the latest snapshot while Python is unavailable.
+    cachedSnapshot = await requestPython("api/state");
+    res.json(cachedSnapshot);
+  } catch (error) {
+    res.status(502).json({ error: "Python service unavailable", detail: String(error) });
   }
-  res.json(cachedSnapshot);
 });
 
 app.post("/api/command", async (req, res) => {
   try {
-    const response = await fetch(`${PYTHON_API}/api/command`, {
+    cachedSnapshot = await requestPython("api/command", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req.body),
     });
-    if (!response.ok) throw new Error(`Python API returned ${response.status}`);
-    cachedSnapshot = await response.json();
     broadcast(cachedSnapshot);
     res.json(cachedSnapshot);
   } catch (error) {
@@ -58,19 +61,58 @@ app.post("/api/command", async (req, res) => {
   }
 });
 
-wss.on("connection", (socket) => socket.send(JSON.stringify(cachedSnapshot)));
+let tickTimer;
+let tickInFlight = false;
 
-setInterval(async () => {
+function stopTicking() {
+  if (tickTimer) clearInterval(tickTimer);
+  tickTimer = undefined;
+}
+
+function startTicking() {
+  if (tickTimer) return;
+  tickTimer = setInterval(async () => {
+    if (wss.clients.size === 0) {
+      stopTicking();
+      return;
+    }
+    if (tickInFlight) return;
+
+    tickInFlight = true;
+    try {
+      cachedSnapshot = await requestPython("api/tick");
+      broadcast(cachedSnapshot);
+    } catch (error) {
+      console.error(error);
+      for (const client of wss.clients) client.close(1011, "Python service unavailable");
+      stopTicking();
+    } finally {
+      tickInFlight = false;
+    }
+  }, 100);
+}
+
+wss.on("connection", async (socket) => {
+  socket.on("close", () => {
+    if (wss.clients.size === 0) stopTicking();
+  });
+
   try {
-    const response = await fetch(`${PYTHON_API}/api/tick`);
-    if (!response.ok) throw new Error(`Python API returned ${response.status}`);
-    cachedSnapshot = await response.json();
-    broadcast(cachedSnapshot);
-  } catch {
-    // Retry on the next polling cycle.
+    cachedSnapshot = await requestPython("api/state");
+    if (socket.readyState === 1) {
+      socket.send(JSON.stringify(cachedSnapshot));
+      startTicking();
+    }
+  } catch (error) {
+    console.error(error);
+    socket.close(1011, "Python service unavailable");
   }
-}, 100);
-
-httpServer.listen(PORT, () => {
-  console.log(`DeadmanQ Node.js gateway active on http://localhost:${PORT}`);
 });
+
+export default httpServer;
+
+if (process.env.VERCEL !== "1") {
+  httpServer.listen(PORT, () => {
+    console.log(`DeadmanQ Node.js gateway active on http://localhost:${PORT}`);
+  });
+}

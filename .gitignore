@@ -1,4 +1,5 @@
 node_modules/
+.vercel/
 __pycache__/
 *.py[cod]
 dist/
@@ -7,3 +8,5 @@ incidents.db
 *.log
 qnx-target/deadmanq_resmgr
 qnx-target/test_client
+.vercel
+.env*

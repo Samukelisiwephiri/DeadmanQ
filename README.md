@@ -90,15 +90,15 @@ npm start
 
 The gateway defaults to `http://127.0.0.1:8010`; set `PYTHON_API` to override it.
 
-### 3. React dashboard — port 5173
+### 3. DeadmanQ dashboard — port 5173
 
 ```sh
-cd frontend-react
+cd dashboard
 npm install
 npm run dev -- --host 127.0.0.1
 ```
 
-Open <http://127.0.0.1:5173/>.
+The dashboard proxies `/api` HTTP and WebSocket traffic to the Node gateway on port 4000. Start both backend services before opening <http://127.0.0.1:5173/>.
 
 ### Python tests
 
@@ -106,6 +106,14 @@ Open <http://127.0.0.1:5173/>.
 cd backend-python
 pytest
 ```
+
+## Deploy all services to Vercel
+
+The repository-root `vercel.json` groups the screenshot-matched TanStack DeadmanQ dashboard, Express gateway, and FastAPI service into one Vercel Services deployment. Public `/api/*` requests route to Express; Express reaches FastAPI through a private Vercel service binding. The dashboard's live chart, fault controls, recorder, and incident list use the backend through same-origin HTTP and WebSocket routes.
+
+Import the repository root in Vercel with the **Services** preset. Vercel builds each service from its configured root. The Node service exports its HTTP server for WebSocket support; Vercel WebSocket connections are duration-limited, so the dashboard reconnects automatically.
+
+On Vercel, SQLite uses the function's writable temporary directory. That directory and the Python simulator's in-memory state are not durable or shared across function instances. This deployment is suitable for a prototype/demo, not persistent incident history or safety-critical control. Durable, shared state requires an external database and corresponding configuration.
 
 ## Verification assets and submission
 

@@ -2,6 +2,7 @@ import math
 import os
 import random
 import sqlite3
+import tempfile
 import time
 from contextlib import closing
 from typing import Literal
@@ -12,7 +13,17 @@ from pydantic import BaseModel
 
 QNX_DEVICE = os.getenv("QNX_DEVICE_PATH", "/dev/deadmanq")
 USE_QNX_DEVICE = os.getenv("DEADMANQ_NATIVE", "0") == "1"
-DB_PATH = os.path.join(os.path.dirname(__file__), "incidents.db")
+
+
+def resolve_db_path() -> str:
+    configured_path = os.getenv("DEADMANQ_DB_PATH")
+    if configured_path:
+        return configured_path
+    directory = tempfile.gettempdir() if os.getenv("VERCEL") == "1" else os.path.dirname(__file__)
+    return os.path.join(directory, "incidents.db")
+
+
+DB_PATH = resolve_db_path()
 
 app = FastAPI(title="DeadmanQ Python Telemetry & Incident Engine")
 app.add_middleware(
@@ -112,7 +123,7 @@ def parse_qnx_status(payload: str) -> dict:
 
 
 class DeadmanCore:
-    PRE_FAULT_FRAMES = 40
+    PRE_FAULT_FRAMES = 243
     POST_FAULT_FRAMES = 12
 
     def __init__(self) -> None:
@@ -329,7 +340,7 @@ class DeadmanCore:
             "anomaly": self.anomaly,
             "latency_ewma_us": round(self.latency_ewma_us or 0),
             "post_fault_frames_remaining": self.post_fault_frames_remaining,
-            "blackbox": self.blackbox[-64:],
+            "blackbox": self.blackbox[-256:],
             "incidents": fetch_incidents(10),
         }
 

@@ -57,7 +57,7 @@ class DeadmanCoreTests(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 409)
 
     def test_fault_capture_keeps_preroll_and_collects_postroll_with_output_clamped(self):
-        for _ in range(45):
+        for _ in range(self.core.PRE_FAULT_FRAMES + 5):
             self.core.step()
 
         self.core.handle_command("OUT_OF_BOUNDS")
@@ -69,6 +69,7 @@ class DeadmanCoreTests(unittest.TestCase):
         self.assertEqual(phases.count("ACTIVE"), self.core.PRE_FAULT_FRAMES)
         self.assertEqual(phases.count("FAULT"), 1)
         self.assertEqual(phases.count("POST_FAULT"), self.core.POST_FAULT_FRAMES)
+        self.assertEqual(len(snapshot["blackbox"]), 256)
         self.assertTrue(snapshot["frozen"])
         self.assertEqual(snapshot["output"], 0)
         self.assertTrue(all(frame["output"] == 0 for frame in snapshot["blackbox"] if frame["phase"] != "ACTIVE"))
@@ -86,6 +87,12 @@ class DeadmanCoreTests(unittest.TestCase):
 
         self.assertIn(snapshot["anomaly"], ("ELEVATED_JITTER", "ANOMALY_WARN"))
         self.assertEqual(snapshot["state"], "ACTIVE")
+
+    def test_vercel_database_uses_writable_temp_directory(self):
+        env = {"DEADMANQ_DB_PATH": "", "VERCEL": "1"}
+        with patch("main.os.getenv", side_effect=lambda key, default=None: env.get(key, default)):
+            with patch("main.tempfile.gettempdir", return_value="/tmp"):
+                self.assertEqual(main.resolve_db_path(), main.os.path.join("/tmp", "incidents.db"))
 
 
 if __name__ == "__main__":
