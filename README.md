@@ -115,18 +115,3 @@ Import the repository root in Vercel with the **Services** preset. Vercel builds
 
 On Vercel, SQLite uses the function's writable temporary directory. That directory and the Python simulator's in-memory state are not durable or shared across function instances. This deployment is suitable for a prototype/demo, not persistent incident history or safety-critical control. Durable, shared state requires an external database and corresponding configuration.
 
-## Verification assets and submission
-
-Screenshots and a hosted demo recording must show actual runs; none are included yet. Add genuine captures after running the QNX VM and dashboard:
-
-- QNX 8.0 terminal showing the resource manager running and `test_client` passing.
-- Dashboard showing `ACTIVE` telemetry.
-- Dashboard showing `SAFE_HOLD`, output `0`, and the frozen fault timeline.
-
-Suggested 2–3 minute demo outline:
-
-- **0:00–0:35:** Explain the controller fault problem and architecture.
-- **0:35–1:25:** Show QNX 8.0 compilation, resource-manager startup, and test-client fault/re-arm verification.
-- **1:25–2:30:** Show the dashboard streaming, trigger a fault, inspect the clamped output and recorder, export JSON, and re-arm.
-
-For Devpost, select **Low-level Software** or **Robotics & Medical**. Describe the automated tests, EWMA latency anomaly detection, and the recorder as implemented in this prototype; do not describe the current Python list buffer as zero-copy/shared memory. Add the public video URL and screenshots once captured.
