@@ -165,6 +165,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
 int main(void)
 {
     dispatch_t *dispatch;
+    thread_pool_t *pool;
     resmgr_attr_t resmgr_attr;
     thread_pool_attr_t pool_attr;
 
@@ -193,13 +194,24 @@ int main(void)
 
     memset(&pool_attr, 0, sizeof(pool_attr));
     pool_attr.handle = dispatch;
-    pool_attr.context_size = sizeof(resmgr_context_t);
+    pool_attr.context_alloc = dispatch_context_alloc;
+    pool_attr.block_func = dispatch_block;
+    pool_attr.unblock_func = dispatch_unblock;
+    pool_attr.handler_func = dispatch_handler;
+    pool_attr.context_free = dispatch_context_free;
     pool_attr.lo_water = 2;
     pool_attr.hi_water = 4;
     pool_attr.increment = 1;
     pool_attr.maximum = 8;
 
-    thread_pool_create(&pool_attr, POOL_FLAG_EXIT_SELF);
-    thread_pool_start(&pool_attr);
+    pool = thread_pool_create(&pool_attr, POOL_FLAG_EXIT_SELF);
+    if (pool == NULL) {
+        perror("thread_pool_create");
+        return EXIT_FAILURE;
+    }
+    if (thread_pool_start(pool) < 0) {
+        perror("thread_pool_start");
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }

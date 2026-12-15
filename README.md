@@ -59,6 +59,15 @@ The VM image, firmware, and device options are BSP-specific; set `QNX_QEMU_IMAGE
 
 The client sends five valid frames, submits an out-of-range command, verifies `SAFE_HOLD` with output clamped to zero, then calls `devctl(REARM)` and verifies the device returns to `ACTIVE`. The device text status uses fields such as `state=SAFE_HOLD fault=OUT_OF_BOUNDS seq=6 output=0`.
 
+### QNX evidence in the source
+
+- `qnx-target/Makefile` builds both programs with QNX `qcc`; `ARCH=ntox86_64` selects the x86_64 QNX target and `ARCH=ntoaarch64` selects ARM64.
+- `qnx-target/deadmanq_resmgr.c` uses QNX resource-manager dispatch and I/O APIs to expose `/dev/deadmanq`, validate frames, enter `SAFE_HOLD`, and handle the `devctl(REARM)` request.
+- `qnx-target/deadmanq_protocol.h` defines the device frame, command bounds, fault codes, and QNX `devctl` request.
+- `qnx-target/test_client.c` exercises the device interface and checks valid frames, safe output clamping, and re-arm.
+
+These files show the QNX-specific implementation. They are not a substitute for captured build/run evidence: record a successful build and test-client run in QNX SDP 8.0 on the selected QEMU or hardware target, and include that genuine run in the public demo video.
+
 ## Run the web stack
 
 Start each service in its own terminal from the repository directory.
